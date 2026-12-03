@@ -3131,7 +3131,7 @@
 
         const OILMAP_SOURCE_LAYERS = [
             { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35, colorByField: { fields: ['Type', 'TYPE', 'type'], colors: { 'EXPLORATION AREAS': '#F3E5AB', 'PRODUCTION FIELD': '#CD5C5C' }, outlineColors: { 'EXPLORATION AREAS': '#2D333F', 'PRODUCTION FIELD': '#FFFFFF' } } },
-            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3, colorByField: { fields: ['RESOURCE', 'Resource', 'resource'], rules: [['AND', '#C8A2C8'], ['&', '#C8A2C8'], ['OIL', '#9A2A2A'], ['GAS', '#E5B84B']] } },
+            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3, colorByField: { fields: ['RESOURCE', 'RESINFO', 'Resource', 'resource'], rules: [['AND', '#C8A2C8'], ['&', '#C8A2C8'], ['OIL', '#9A2A2A'], ['GAS', '#E5B84B']] } },
             { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6, colorByField: { fields: ['COMMODITY', 'commodity', 'Commodity'], colors: { OIL: '#FF0000', GAS: '#00D66C' } } },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
             { id: 'REFINERIES', type: 'symbol', iconImage: 'refinery-icon', iconScale: [0.03, 0.07] },
@@ -3152,7 +3152,7 @@
         }
 
         function containsOilMapLayerColor(cfg, rules) {
-            const value = oilMapLayerValueExpression(cfg);
+            const value = ['upcase', ['concat', ...cfg.colorByField.fields.flatMap(f => [['to-string', ['coalesce', ['get', f], '']], ' | '])]];
             return ['case', ...rules.flatMap(([text, color]) => [['>=', ['index-of', text, value], 0], color]), cfg.color];
         }
 
