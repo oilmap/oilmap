@@ -3132,7 +3132,7 @@
         const OILMAP_SOURCE_LAYERS = [
             { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35 },
             { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3 },
-            { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6 },
+            { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6, colorByCommodity: { oil: '#FF0000', gas: '#00D66C' } },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
             { id: 'REFINERIES', type: 'symbol', iconImage: 'refinery-icon', iconScale: [0.03, 0.07] },
             { id: 'TERMINALS', type: 'symbol', iconImage: 'terminal-icon', iconScale: [0.2, 0.4] },
@@ -3149,7 +3149,13 @@
                 return { 'fill-color': cfg.color, 'fill-opacity': cfg.fillOpacity, 'fill-outline-color': cfg.color };
             }
             if (cfg.type === 'line') {
-                return { 'line-color': cfg.color, 'line-width': cfg.width, 'line-opacity': 0.85 };
+                return {
+                    'line-color': cfg.colorByCommodity
+                        ? ['match', ['downcase', ['to-string', ['get', 'commodity']]], 'oil', cfg.colorByCommodity.oil, 'gas', cfg.colorByCommodity.gas, cfg.color]
+                        : cfg.color,
+                    'line-width': cfg.width,
+                    'line-opacity': 0.85
+                };
             }
             return {
                 'circle-color': cfg.color,
