@@ -4185,15 +4185,17 @@
                     'icon-opacity': ['interpolate', ['linear'], ['zoom'], 3.5, 0, 5.5, .45, 7, 1]
                 }
             });
-            map.on('click', 'clusters', e => {
+            map.on('click', 'clusters', async e => {
                 if (isMapInteractiveToolBusy()) return;
-                const f = map.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0];
-                map.getSource('oil-prices-source').getClusterLeaves(f.properties.cluster_id, f.properties.point_count, 0, (err, leaves) => {
-                    if (err) return;
+                const f = e.features[0];
+                try {
+                    const leaves = await map.getSource('oil-prices-source').getClusterLeaves(f.properties.cluster_id, f.properties.point_count, 0);
                     let h = `<div style="font-weight:700;color:var(--accent);margin-bottom:6px;border-bottom:1px solid var(--border);padding-bottom:4px">🛢️ Multiple Benchmarks (${leaves.length})</div>`;
                     leaves.forEach(l => h += `<div class="cluster-popup-item">${l.properties.popupContent}</div>`);
                     showPopup(f.geometry.coordinates, h);
-                });
+                } catch (err) {
+                    console.error('No se pudieron cargar los precios del cluster:', err);
+                }
             });
             map.on('click', 'oil-prices-layer', e => {
                 if (isMapInteractiveToolBusy()) return;
