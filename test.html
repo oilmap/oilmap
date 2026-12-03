@@ -3173,7 +3173,32 @@
                 return { 'fill-color': colorForOilMapLayer(cfg), 'fill-opacity': cfg.fillOpacity, 'fill-outline-color': outlineColorForOilMapLayer(cfg) };
             }
             if (cfg.type === 'line') {
-                return { 'line-color': colorForOilMapLayer(cfg), 'line-width': cfg.width, 'line-opacity': 0.85 };
+                if (cfg.id === 'OIL-PIPELINE' || cfg.id === 'GATHERING') {
+                    const commodityExpr = ['upcase', ['trim', ['to-string', ['coalesce', ['get', 'COMMODITY'], ['get', 'commodity'], '']]]];
+                    return {
+                        'line-color': [
+                            'case',
+                            ['any',
+                                ['in', 'OIL', commodityExpr],
+                                ['in', 'CRUDE', commodityExpr],
+                                ['in', 'REFINED', commodityExpr],
+                                ['in', 'DIESEL', commodityExpr],
+                                ['in', 'GASOLINE', commodityExpr]
+                            ], '#FF0000',
+                            ['any',
+                                ['in', 'GAS', commodityExpr],
+                                ['in', 'LNG', commodityExpr],
+                                ['in', 'NGL', commodityExpr],
+                                ['in', 'LPG', commodityExpr],
+                                ['in', 'METHANE', commodityExpr]
+                            ], '#00D66C',
+                            '#5C6672'
+                        ],
+                        'line-width': cfg.width,
+                        'line-opacity': 0.9
+                    };
+                }
+                return { 'line-color': cfg.color, 'line-width': cfg.width, 'line-opacity': 0.85 };
             }
             return {
                 'circle-color': colorForOilMapLayer(cfg),
@@ -3237,15 +3262,6 @@
                 });
             });
             syncLayerMenuWithMap();
-            map.once('idle', () => {
-                const oilPipes = map.querySourceFeatures('oilmap_tiles', { sourceLayer: 'OIL-PIPELINE' })
-                    .filter(f => /oil/i.test(String(f.properties.COMMODITY)));
-                console.log('DIAG oil pipes', oilPipes.length, JSON.stringify(oilPipes.slice(0, 3).map(f => ({
-                    raw: f.properties.COMMODITY,
-                    codes: [...String(f.properties.COMMODITY)].map(c => c.charCodeAt(0)),
-                    type: typeof f.properties.COMMODITY
-                }))));
-            });
         }
 
         const PRIMARY_STYLE = 'https://styles.maptoolkit.org/street.json';
