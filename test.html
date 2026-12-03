@@ -3134,8 +3134,8 @@
             { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3 },
             { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6 },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
-            { id: 'REFINERIES', type: 'circle', color: '#ef4444' },
-            { id: 'TERMINALS', type: 'symbol', iconImage: 'terminal-icon' },
+            { id: 'REFINERIES', type: 'symbol', iconImage: 'refinery-icon', iconScale: [0.03, 0.07] },
+            { id: 'TERMINALS', type: 'symbol', iconImage: 'terminal-icon', iconScale: [0.2, 0.4] },
             { id: 'LNG', type: 'circle', color: '#22d3ee' },
             { id: 'COMPRESSORS', type: 'circle', color: '#a855f7' },
             { id: 'FLARING', type: 'circle', color: '#fb923c' },
@@ -3165,20 +3165,33 @@
             if (cfg.type === 'symbol') {
                 return {
                     'icon-image': cfg.iconImage,
-                    'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.2, 10, 0.4],
+                    'icon-size': ['interpolate', ['linear'], ['zoom'], 4, cfg.iconScale[0], 10, cfg.iconScale[1]],
                     'icon-allow-overlap': true
                 };
             }
             return {};
         }
 
-        function registerTerminalIconOnMap() {
-            if (map.hasImage('terminal-icon')) return;
-            const img = new Image();
-            img.onload = () => {
-                if (!map.hasImage('terminal-icon')) map.addImage('terminal-icon', img);
-            };
-            img.src = 'img/terminal.svg';
+        const SVG_ICONS = [
+            { id: 'terminal-icon', url: 'img/terminal.svg' },
+            { id: 'refinery-icon', url: 'img/refinery.svg' }
+        ];
+
+        function loadSvgIcon({ id, url }) {
+            if (map.hasImage(id)) return Promise.resolve();
+            return new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                    if (!map.hasImage(id)) map.addImage(id, img);
+                    resolve();
+                };
+                img.onerror = () => resolve();
+                img.src = url;
+            });
+        }
+
+        function registerSvgIconsOnMap() {
+            return Promise.all(SVG_ICONS.map(loadSvgIcon));
         }
 
         function addOilMapSourceLayers() {
@@ -3266,12 +3279,13 @@
 
         map.on('style.load', () => {
             addAutoSatelliteLayer();
-            addOilMapSourceLayers();
             registerOilGasIconsOnMap();
-            registerTerminalIconOnMap();
-            if (globalGeojsonFeatures.length) {
-                updateMapSourceAndLayers();
-            }
+            registerSvgIconsOnMap().then(() => {
+                addOilMapSourceLayers();
+                if (globalGeojsonFeatures.length) {
+                    updateMapSourceAndLayers();
+                }
+            });
         });
 
         map.addControl(new maplibregl.NavigationControl({
@@ -4560,6 +4574,19 @@
                         </table>
                     `;
                     showPopup(e.lngLat, pipeHtml);
+                    return;
+                }
+
+                if (layerId === 'TERMINALS') {
+                    const commodity = getProp(props, ['commodity']) || 'N/A';
+                    showPopup(e.lngLat, `
+                        <div class="popup-blend">Terminal</div>
+                        <table class="popup-modern-table">
+                            <tbody>
+                                <tr><td class="prop-key">Commodity</td><td class="prop-val">${esc(commodity)}</td></tr>
+                            </tbody>
+                        </table>
+                    `);
                     return;
                 }
 
