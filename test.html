@@ -88,7 +88,6 @@
     <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js" defer></script>
-    <!-- data/geocoder.js is deferred to the end of the map lifecycle (map.once('idle')) to optimize initial load speed -->
     <style>
          :root {
             --accent: #f0b823;
@@ -3191,25 +3190,24 @@
             trackUserLocation: true
         }), 'bottom-right');
 
-        /* ---------- DEFERRED LOADING OF GEOCODER.JS ---------- */
-        let geocoderScriptLoaded = false;
+        /* ---------- LAZY GEOCODER DATA (data/geocoder.js) ---------- */
+        let geocoderLoadPromise = null;
 
-        function loadGeocoderScriptLast() {
-            if (geocoderScriptLoaded) return;
-            geocoderScriptLoaded = true;
-            const loadRunner = () => {
-                const s = document.createElement('script');
-                s.src = 'data/geocoder.js';
-                s.async = true;
-                document.body.appendChild(s);
-            };
-            if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(loadRunner, {
-                    timeout: 2000
+        function ensureGeocoderLoaded() {
+            if (window.customData) return Promise.resolve(window.customData);
+            if (!geocoderLoadPromise) {
+                geocoderLoadPromise = new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = 'data/geocoder.js';
+                    s.onload = () => resolve(window.customData);
+                    s.onerror = () => {
+                        geocoderLoadPromise = null;
+                        reject(new Error('No se pudo cargar data/geocoder.js'));
+                    };
+                    document.body.appendChild(s);
                 });
-            } else {
-                setTimeout(loadRunner, 600);
             }
+            return geocoderLoadPromise;
         }
 
         /* ---------- SMARTVIEW LIVE DASHBOARD ---------- */
@@ -4059,8 +4057,6 @@
             syncLayerMenuWithMap();
             registerOilGasIconsOnMap();
             initIntelligenceMapSources();
-
-            map.once('idle', loadGeocoderScriptLast);
 
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 508 508" width="60" height="60"><circle cx="254" cy="254" r="254" fill="#FFD05B"/><rect x="154" y="100.5" width="200" height="306.9" rx="16" fill="#2B3B4E"/><g><path fill="#324A5E" d="M364,110.7H144c-5.6,0-10.2-4.5-10.2-10.2l0,0c0-5.6,4.5-10.2,10.2-10.2h220c5.6,0,10.2,4.5,10.2,10.2l0,0C374.2,106.1,369.6,110.7,364,110.7z"/><path fill="#324A5E" d="M372,213H136c-1.4,0-2.6-1.1-2.6-2.6v-15.2c0-1.4,1.1-2.6,2.6-2.6h236c1.4,0,2.6,1.1,2.6,2.6v15.2C374.6,211.9,373.4,213,372,213z"/><path fill="#324A5E" d="M372,315.3H136c-1.4,0-2.6-1.1-2.6-2.6v-15.2c0-1.4,1.1-2.6,2.6-2.6h236c1.4,0,2.6,1.1,2.6,2.6v15.2C374.6,314.2,373.4,315.3,372,315.3z"/><path fill="#324A5E" d="M372,417.6H136c-1.4,0-2.6-1.1-2.6-2.6v-15.2c0-1.4,1.1-2.6,2.6-2.6h236c1.4,0,2.6,1.1,2.6,2.6V415C374.6,416.5,373.4,417.6,372,417.6z"/></g><path fill="#131b2a" d="M254,145c-35,0-63.5,49.2-63.5,109s28.5,109,63.5,109s63.5-49.2,63.5-109S289,145,254,145z"/><text x="254" y="292" fill="#FFFFFF" font-size="140" font-family="Inter, Arial, sans-serif" font-weight="bold" text-anchor="middle">$</text></svg>`;
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })),
@@ -6452,6 +6448,22 @@ map.addLayer({
                                     popupContent: buildUnifiedPopupHtml(label, p)
                                 });
                             }
+                        });
+                    }
+                } catch (e) {}
+                try {
+                    const geo = await ensureGeocoderLoaded();
+                    let added = 0;
+                    for (const f of geo.features) {
+                        if (added >= 8) break;
+                        const title = f.properties && f.properties.title;
+                        if (!title || !title.toLowerCase().includes(q) || seen.has(title.toLowerCase())) continue;
+                        seen.add(title.toLowerCase());
+                        added++;
+                        results.push({
+                            name: '📌 ' + title,
+                            coordinates: f.geometry.coordinates,
+                            popupContent: `<div class="popup-blend">📌 ${esc(title)}</div>`
                         });
                     }
                 } catch (e) {}
