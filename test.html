@@ -3174,7 +3174,7 @@
             }
             if (cfg.type === 'line') {
                 if (cfg.id === 'OIL-PIPELINE' || cfg.id === 'GATHERING') {
-                    const commodityExpr = ['upcase', ['trim', ['to-string', ['coalesce', ['get', 'COMMODITY'], ['get', 'commodity'], '']]]];
+                    const commodityExpr = ['upcase', ['to-string', ['coalesce', ['get', 'COMMODITY'], ['get', 'commodity'], '']]];
                     return {
                         'line-color': [
                             'case',
