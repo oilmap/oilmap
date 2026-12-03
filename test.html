@@ -4188,7 +4188,7 @@
             map.on('click', 'clusters', e => {
                 if (isMapInteractiveToolBusy()) return;
                 const f = map.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0];
-                map.getSource('oil-prices-source').getClusterLeaves(f.properties.cluster_id, 50, 0, (err, leaves) => {
+                map.getSource('oil-prices-source').getClusterLeaves(f.properties.cluster_id, f.properties.point_count, 0, (err, leaves) => {
                     if (err) return;
                     let h = `<div style="font-weight:700;color:var(--accent);margin-bottom:6px;border-bottom:1px solid var(--border);padding-bottom:4px">🛢️ Multiple Benchmarks (${leaves.length})</div>`;
                     leaves.forEach(l => h += `<div class="cluster-popup-item">${l.properties.popupContent}</div>`);
