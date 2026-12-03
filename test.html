@@ -4193,6 +4193,10 @@
                     'circle-opacity': .88
                 }
             });
+            const styleLayers = map.getStyle().layers || [];
+            const symbolLayer = styleLayers.find(l => l.layout && Array.isArray(l.layout['text-font']));
+            const safeFontStack = symbolLayer ? symbolLayer.layout['text-font'] : ['Noto Sans Bold'];
+
             map.addLayer({
                 id: 'cluster-count',
                 type: 'symbol',
@@ -4201,7 +4205,7 @@
                 layout: {
                     visibility: initVis,
                     'text-field': '{point_count_abbreviated}',
-                    'text-font': ['Noto Sans Bold'],
+                    'text-font': safeFontStack,
                     'text-size': 12
                 },
                 paint: { 'text-color': '#fff' }
