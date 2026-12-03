@@ -3151,7 +3151,7 @@
             if (cfg.type === 'line') {
                 return {
                     'line-color': cfg.colorByCommodity
-                        ? ['match', ['downcase', ['to-string', ['get', 'commodity']]], 'oil', cfg.colorByCommodity.oil, 'gas', cfg.colorByCommodity.gas, cfg.color]
+                        ? ['match', ['downcase', ['to-string', ['coalesce', ['get', 'COMMODITY'], ['get', 'commodity'], ['get', 'Commodity']]]], 'oil', cfg.colorByCommodity.oil, 'gas', cfg.colorByCommodity.gas, cfg.color]
                         : cfg.color,
                     'line-width': cfg.width,
                     'line-opacity': 0.85
