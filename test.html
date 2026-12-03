@@ -3237,6 +3237,12 @@
                 });
             });
             syncLayerMenuWithMap();
+            map.once('idle', () => {
+                const pipe = map.querySourceFeatures('oilmap_tiles', { sourceLayer: 'OIL-PIPELINE' })[0];
+                console.log('DIAG pipeline props', JSON.stringify(pipe?.properties), JSON.stringify(map.getPaintProperty('OIL-PIPELINE', 'line-color')));
+                const dep = map.querySourceFeatures('oilmap_tiles', { sourceLayer: 'DEPOSITS' })[0];
+                console.log('DIAG deposits props', JSON.stringify(dep?.properties), JSON.stringify(map.getPaintProperty('DEPOSITS', 'fill-color')));
+            });
         }
 
         const PRIMARY_STYLE = 'https://styles.maptoolkit.org/street.json';
