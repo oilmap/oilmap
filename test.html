@@ -4654,6 +4654,23 @@
                     return;
                 }
 
+                if (layerId === '2027OILWELL') {
+                    const wellRows = [
+                        ['FAC_NAME', 'FAC_NAME'],
+                        ['OPERATOR', 'Operator'],
+                        ['FAC_TYPE', 'Facility Type'],
+                        ['DRILL_TYPE', 'Drill Type'],
+                        ['FAC_STATUS', 'Status']
+                    ].map(([key, label]) => `<tr><td class="prop-key">${esc(label)}</td><td class="prop-val">${esc(isValidValue(props[key]) ? props[key] : 'N/A')}</td></tr>`).join('');
+                    showPopup(e.lngLat, `
+                        <div class="popup-blend">🛢️ Oil Well</div>
+                        <table class="popup-modern-table">
+                            <tbody>${wellRows}</tbody>
+                        </table>
+                    `);
+                    return;
+                }
+
                 const title = getVerifiedName(props) || layerId;
                 const htmlContent = buildUnifiedPopupHtml(title, props);
                 showPopup(e.lngLat, htmlContent);
