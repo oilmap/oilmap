@@ -3209,7 +3209,41 @@
             console.error('MapLibre error:', err);
         });
 
+        function addAutoSatelliteLayer() {
+            if (map.getSource('esri-satellite')) return;
+
+            map.addSource('esri-satellite', {
+                type: 'raster',
+                tiles: [
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                ],
+                tileSize: 256,
+                maxzoom: 18,
+                attribution: '© Esri, Maxar, Earthstar Geographics'
+            });
+
+            const firstSymbolLayer = (map.getStyle().layers || []).find(l => l.type === 'symbol');
+
+            map.addLayer({
+                id: 'auto-satellite-layer',
+                type: 'raster',
+                source: 'esri-satellite',
+                minzoom: 12,
+                paint: {
+                    'raster-opacity': [
+                        'interpolate',
+                        ['linear'],
+                        ['zoom'],
+                        12.5, 0,
+                        14.0, 0.92
+                    ],
+                    'raster-fade-duration': 300
+                }
+            }, firstSymbolLayer ? firstSymbolLayer.id : undefined);
+        }
+
         map.on('style.load', () => {
+            addAutoSatelliteLayer();
             addOilMapSourceLayers();
             registerOilGasIconsOnMap();
             if (globalGeojsonFeatures.length) {
