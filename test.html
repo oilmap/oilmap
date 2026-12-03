@@ -466,6 +466,31 @@
             background: var(--accent);
             box-shadow: 0 0 8px var(--accent)
         }
+
+        .layer-bulk-actions {
+            display: flex;
+            gap: 6px;
+            padding: 4px 6px 8px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 4px
+        }
+
+        .layer-bulk-btn {
+            flex: 1;
+            font-family: inherit;
+            font-size: .7rem;
+            padding: 6px 4px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer
+        }
+
+        .layer-bulk-btn:hover {
+            background: rgba(255, 255, 255, .08);
+            color: #fff
+        }
         /* ---------- KML STYLING & FLOATING LEGEND WINDOW ---------- */
         
         .kml-style-grid {
@@ -2930,6 +2955,16 @@
         function initLayerMenuDOM() {
             menuNav.innerHTML = '';
             const frag = document.createDocumentFragment();
+
+            const bulkActions = document.createElement('div');
+            bulkActions.className = 'layer-bulk-actions';
+            bulkActions.innerHTML = '<button type="button" class="layer-bulk-btn" data-bulk="on">Activar todas</button><button type="button" class="layer-bulk-btn" data-bulk="off">Desactivar todas</button>';
+            bulkActions.addEventListener('click', e => {
+                const btn = e.target.closest('[data-bulk]');
+                if (btn) setAllLayerGroups(btn.dataset.bulk === 'on');
+            });
+            frag.appendChild(bulkActions);
+
             layerMenuConfig.forEach(item => {
                 const b = document.createElement('button');
                 b.type = 'button';
@@ -2965,6 +3000,21 @@
             menuNav.appendChild(frag);
         }
         initLayerMenuDOM();
+
+        function setAllLayerGroups(visible) {
+            if (!map) return;
+            const vis = visible ? 'visible' : 'none';
+            layerMenuConfig.forEach(item => {
+                item.targets.forEach(l => {
+                    if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+                });
+            });
+            menuNav.querySelectorAll('button.layer-item[data-layer-group]').forEach(b => {
+                b.classList.toggle('active', visible);
+                b.setAttribute('aria-checked', String(visible));
+            });
+            if (smartViewActive) setTimeout(refreshSmartViewData, 180);
+        }
 
         function syncLayerMenuWithMap() {
             layerMenuConfig.forEach(item => {
@@ -3532,16 +3582,31 @@
             }, 80);
         }
 
+        function querySmartFeatures() {
+            const bounds = map.getBounds();
+            const features = [];
+            fastSmartLayers.forEach(id => {
+                const layer = map.getLayer(id);
+                if (!layer) return;
+                if (map.getLayoutProperty(id, 'visibility') !== 'none') {
+                    map.queryRenderedFeatures({ layers: [id] }).forEach(f => features.push(f));
+                    return;
+                }
+                map.querySourceFeatures(layer.source, { sourceLayer: layer.sourceLayer }).forEach(f => {
+                    const c = extractRepresentativeCoords(f.geometry);
+                    if (c && bounds.contains(c)) features.push({ ...f, layer: { id } });
+                });
+            });
+            return features;
+        }
+
         function refreshSmartViewData() {
             if (!smartViewActive || !map) return;
             $('svStatusDot').classList.add('busy');
-            $('smartStatus').textContent = 'Querying active vector layers…';
+            $('smartStatus').textContent = 'Querying vector layers…';
 
             try {
-                const activeLayers = fastSmartLayers.filter(l => map.getLayer(l));
-                const rendered = map.queryRenderedFeatures({
-                    layers: activeLayers
-                });
+                const rendered = querySmartFeatures();
                 const unique = new Map();
 
                 rendered.forEach((f, idx) => {
