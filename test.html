@@ -3434,23 +3434,68 @@
             'kml-custom-point'
         ];
 
-        $('btn-smartview').addEventListener('click', () => {
-            smartViewActive = !smartViewActive;
-            if (smartViewActive && $('intelToolsSidebar').classList.contains('open')) {
-                closeIntelToolsPanel();
-            }
-            $('btn-smartview').classList.toggle('active-tool', smartViewActive);
-            $('smartViewSidebar').classList.toggle('open', smartViewActive);
-            if (smartViewActive) {
-                refreshSmartViewData();
-            }
-        });
+        const smartViewKeyLayerGroups = [
+            'PRODUCTION',
+            'DEPOSITS',
+            'OIL-PIPELINE',
+            'REFINERIES',
+            'TERMINALS',
+            'LNG',
+            'COMPRESSORS',
+            'FLARING',
+            'offshore-platforms',
+            '2027OILWELL'
+        ];
+        let smartViewEnabledGroups = [];
 
-        $('closeSmartView').addEventListener('click', () => {
+        function setLayerGroupVisibility(label, visible) {
+            const item = layerMenuConfig.find(i => i.label === label);
+            const btn = menuNav.querySelector(`button.layer-item[data-layer-group="${label}"]`);
+            if (!item || !btn || !map) return;
+            item.targets.forEach(l => {
+                if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', visible ? 'visible' : 'none');
+            });
+            btn.classList.toggle('active', visible);
+            btn.setAttribute('aria-checked', String(visible));
+        }
+
+        function enableSmartViewKeyLayers() {
+            smartViewEnabledGroups = smartViewKeyLayerGroups.filter(label => {
+                const btn = menuNav.querySelector(`button.layer-item[data-layer-group="${label}"]`);
+                if (!btn || btn.classList.contains('active')) return false;
+                setLayerGroupVisibility(label, true);
+                return true;
+            });
+        }
+
+        function restoreSmartViewKeyLayers() {
+            smartViewEnabledGroups.forEach(label => setLayerGroupVisibility(label, false));
+            smartViewEnabledGroups = [];
+        }
+
+        function closeSmartViewPanel() {
             smartViewActive = false;
+            restoreSmartViewKeyLayers();
             $('btn-smartview').classList.remove('active-tool');
             $('smartViewSidebar').classList.remove('open');
+        }
+
+        $('btn-smartview').addEventListener('click', () => {
+            if (smartViewActive) {
+                closeSmartViewPanel();
+                return;
+            }
+            smartViewActive = true;
+            if ($('intelToolsSidebar').classList.contains('open')) {
+                closeIntelToolsPanel();
+            }
+            $('btn-smartview').classList.add('active-tool');
+            $('smartViewSidebar').classList.add('open');
+            enableSmartViewKeyLayers();
+            setTimeout(refreshSmartViewData, 180);
         });
+
+        $('closeSmartView').addEventListener('click', closeSmartViewPanel);
 
         $('btnSvRescan').addEventListener('click', refreshSmartViewData);
 
@@ -5489,11 +5534,7 @@ map.addLayer({
 
         function openIntelToolsTab(tabKey) {
             closeAllDropdowns();
-            if (smartViewActive) {
-                smartViewActive = false;
-                $('btn-smartview').classList.remove('active-tool');
-                $('smartViewSidebar').classList.remove('open');
-            }
+            if (smartViewActive) closeSmartViewPanel();
             $('intelToolsSidebar').classList.add('open');
             $('btn-tools').classList.add('active-tool');
 
