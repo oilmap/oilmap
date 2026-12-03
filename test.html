@@ -3130,7 +3130,7 @@
             .catch(err => console.error('❌ Error leyendo PMTiles desde R2:', err));
 
         const OILMAP_SOURCE_LAYERS = [
-            { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35, colorByField: { fields: ['Type', 'TYPE', 'type'], colors: { 'EXPLORATION AREAS': '#F3E5AB', 'PRODUCTION FIELD': '#B8860B' } } },
+            { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35, colorByField: { fields: ['Type', 'TYPE', 'type'], colors: { 'EXPLORATION AREAS': '#F3E5AB', 'PRODUCTION FIELD': '#CD5C5C' }, outlineColors: { 'EXPLORATION AREAS': '#2D333F', 'PRODUCTION FIELD': '#FFFFFF' } } },
             { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3 },
             { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6, colorByField: { fields: ['COMMODITY', 'commodity', 'Commodity'], colors: { OIL: '#FF0000', GAS: '#00D66C' } } },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
@@ -3143,17 +3143,23 @@
             { id: '2027OILWELL', type: 'circle', color: '#94a3b8', minzoom: 7 }
         ];
 
+        function matchOilMapLayerColor(cfg, colorMap) {
+            const value = ['upcase', ['to-string', ['coalesce', ...cfg.colorByField.fields.map(f => ['get', f])]]];
+            return ['match', value, ...Object.entries(colorMap).flat(), cfg.color];
+        }
+
         function colorForOilMapLayer(cfg) {
-            if (!cfg.colorByField) return cfg.color;
-            const { fields, colors } = cfg.colorByField;
-            const value = ['upcase', ['to-string', ['coalesce', ...fields.map(f => ['get', f])]]];
-            return ['match', value, ...Object.entries(colors).flat(), cfg.color];
+            return cfg.colorByField ? matchOilMapLayerColor(cfg, cfg.colorByField.colors) : cfg.color;
+        }
+
+        function outlineColorForOilMapLayer(cfg) {
+            return cfg.colorByField?.outlineColors ? matchOilMapLayerColor(cfg, cfg.colorByField.outlineColors) : cfg.color;
         }
 
         function paintForOilMapLayer(cfg) {
             if (cfg.type === 'symbol') return {};
             if (cfg.type === 'fill') {
-                return { 'fill-color': colorForOilMapLayer(cfg), 'fill-opacity': cfg.fillOpacity, 'fill-outline-color': colorForOilMapLayer(cfg) };
+                return { 'fill-color': colorForOilMapLayer(cfg), 'fill-opacity': cfg.fillOpacity, 'fill-outline-color': outlineColorForOilMapLayer(cfg) };
             }
             if (cfg.type === 'line') {
                 return { 'line-color': colorForOilMapLayer(cfg), 'line-width': cfg.width, 'line-opacity': 0.85 };
