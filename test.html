@@ -3064,6 +3064,11 @@
         const RAW_PMTILES_URL = 'https://pub-4b7e9b95b7d4440e957c6f0f1aca0cdf.r2.dev/oilmap_layers.pmtiles';
         const pmtilesProtocol = new pmtiles.Protocol();
         maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile);
+        window.addEventListener('unhandledrejection', event => {
+            if (event.reason && (event.reason.name === 'AbortError' || String(event.reason).includes('aborted'))) {
+                event.preventDefault();
+            }
+        });
 
         const oilmapArchive = new pmtiles.PMTiles(RAW_PMTILES_URL);
         pmtilesProtocol.add(oilmapArchive);
@@ -3132,7 +3137,11 @@
             pitch: 0,
             antialias: true
         });
-        map.on('error', e => console.error('MapLibre error:', e.error || e));
+        map.on('error', e => {
+            const err = e && (e.error || e);
+            if (!err || err.name === 'AbortError' || String(err.message || err).includes('aborted')) return;
+            console.error('MapLibre error:', err);
+        });
         map.on('style.load', addOilMapSourceLayers);
 
         map.addControl(new maplibregl.NavigationControl({
