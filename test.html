@@ -1914,7 +1914,7 @@
         <div class="sv-card">
             <h3>
                 <span>🏭 Top 3 Refineries by Capacity</span>
-                <small style="color:var(--accent);font-size:.68rem;font-weight:500">Descriptio</small>
+                <small style="color:var(--accent);font-size:.68rem;font-weight:500">Description</small>
             </h3>
             <p class="sv-card-sub">Leading refineries by storage &amp; processing capacity in current viewport (click bar to locate).</p>
             <div id="svTopRefineriesChart" class="stat-bars">
@@ -2303,11 +2303,11 @@
                 <!-- Cajas de Punto de Inicio (A) y Punto Final (B) -->
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0">
                     <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);border-radius:7px;padding:6px 8px;font-size:.68rem">
-                        <span style="color:var(--up);font-weight:700;display:block">🟢 A · START (INICIO)</span>
+                        <span style="color:var(--up);font-weight:700;display:block">🟢 A · START</span>
                         <span id="elevStartInfo" style="color:var(--text-secondary)">Elev: -- m (-- ft)</span>
                     </div>
                     <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:7px;padding:6px 8px;font-size:.68rem">
-                        <span style="color:var(--down);font-weight:700;display:block">🔴 B · END (FINAL)</span>
+                        <span style="color:var(--down);font-weight:700;display:block">🔴 B · END</span>
                         <span id="elevEndInfo" style="color:var(--text-secondary)">Elev: -- m (-- ft)</span>
                     </div>
                 </div>
@@ -2958,7 +2958,7 @@
 
             const bulkActions = document.createElement('div');
             bulkActions.className = 'layer-bulk-actions';
-            bulkActions.innerHTML = '<button type="button" class="layer-bulk-btn" data-bulk="on">Activar todas</button><button type="button" class="layer-bulk-btn" data-bulk="off">Desactivar todas</button>';
+            bulkActions.innerHTML = '<button type="button" class="layer-bulk-btn" data-bulk="on">Enable all</button><button type="button" class="layer-bulk-btn" data-bulk="off">Disable all</button>';
             bulkActions.addEventListener('click', e => {
                 const btn = e.target.closest('[data-bulk]');
                 if (btn) setAllLayerGroups(btn.dataset.bulk === 'on');
@@ -3585,17 +3585,22 @@
         function querySmartFeatures() {
             const bounds = map.getBounds();
             const features = [];
+            const styleSpecs = new Map(map.getStyle().layers.map(l => [l.id, l]));
             fastSmartLayers.forEach(id => {
-                const layer = map.getLayer(id);
-                if (!layer) return;
+                const spec = styleSpecs.get(id);
+                if (!spec) return;
                 if (map.getLayoutProperty(id, 'visibility') !== 'none') {
                     map.queryRenderedFeatures({ layers: [id] }).forEach(f => features.push(f));
                     return;
                 }
-                map.querySourceFeatures(layer.source, { sourceLayer: layer.sourceLayer }).forEach(f => {
-                    const c = extractRepresentativeCoords(f.geometry);
-                    if (c && bounds.contains(c)) features.push({ ...f, layer: { id } });
-                });
+                try {
+                    map.querySourceFeatures(spec.source, { sourceLayer: spec['source-layer'] }).forEach(f => {
+                        const c = extractRepresentativeCoords(f.geometry);
+                        if (c && bounds.contains(c)) features.push({ ...f, layer: { id } });
+                    });
+                } catch (err) {
+                    console.warn('SmartView hidden layer read failed:', id, err);
+                }
             });
             return features;
         }
