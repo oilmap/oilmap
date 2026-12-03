@@ -2913,6 +2913,21 @@
             defaultActive: true
         }];
 
+        const layerDisplayNames = {
+            'PRODUCTION': 'Production Blocks',
+            'DEPOSITS': 'Oil & Gas Fields',
+            'OIL-PIPELINE': 'Pipelines',
+            'GATHERING': 'Gathering Lines',
+            'REFINERIES': 'Refineries',
+            'TERMINALS': 'Terminals',
+            'LNG': 'LNG Plants',
+            'COMPRESSORS': 'Compressors',
+            'FLARING': 'Gas Flaring',
+            'offshore-platforms': 'Offshore Rigs',
+            '2027OILWELL': 'Oil Wells',
+            'OIL PRICES': 'Crude Prices'
+        };
+
         function initLayerMenuDOM() {
             menuNav.innerHTML = '';
             const frag = document.createDocumentFragment();
@@ -2923,7 +2938,7 @@
                 b.className = 'layer-item' + (item.defaultActive ? ' active' : '');
                 b.setAttribute('role', 'menuitemcheckbox');
                 b.setAttribute('aria-checked', String(item.defaultActive));
-                b.innerHTML = `<span class="layer-dot"></span><span>${item.label}</span>`;
+                b.innerHTML = `<span class="layer-dot"></span><span>${layerDisplayNames[item.label] || item.label}</span>`;
 
                 b.onclick = function(e) {
                     e.preventDefault();
