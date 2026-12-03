@@ -3061,8 +3061,16 @@
         });
 
         /* ---------- MAPLIBRE MAP + PMTILES ---------- */
+        const RAW_PMTILES_URL = 'https://tiles.oilmap.xyz/oilmap_layers.pmtiles';
         const pmtilesProtocol = new pmtiles.Protocol();
         maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile);
+
+        const oilmapArchive = new pmtiles.PMTiles(RAW_PMTILES_URL);
+        pmtilesProtocol.add(oilmapArchive);
+
+        oilmapArchive.getHeader()
+            .then(h => console.log('✅ PMTiles conectado:', `z${h.minZoom}-z${h.maxZoom}`))
+            .catch(err => console.error('❌ Error leyendo PMTiles desde R2:', err));
 
         const OILMAP_SOURCE_LAYERS = [
             { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35 },
@@ -3095,12 +3103,13 @@
         }
 
         function addOilMapSourceLayers() {
+            if (map.getSource('oilmap_tiles')) return;
             map.addSource('oilmap_tiles', {
                 type: 'vector',
-                url: 'pmtiles://https://tiles.oilmap.xyz/oilmap_layers.pmtiles'
+                url: `pmtiles://${RAW_PMTILES_URL}`
             });
-            const beforeId = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
             OILMAP_SOURCE_LAYERS.forEach(cfg => {
+                if (map.getLayer(cfg.id)) return;
                 map.addLayer({
                     id: cfg.id,
                     type: cfg.type,
@@ -3109,8 +3118,9 @@
                     minzoom: cfg.minzoom || 0,
                     layout: cfg.type === 'line' ? { 'line-cap': 'round', 'line-join': 'round' } : {},
                     paint: paintForOilMapLayer(cfg)
-                }, beforeId);
+                });
             });
+            syncLayerMenuWithMap();
         }
 
         const map = new maplibregl.Map({
@@ -3122,6 +3132,7 @@
             pitch: 0,
             antialias: true
         });
+        map.on('error', e => console.error('MapLibre error:', e.error || e));
         map.on('style.load', addOilMapSourceLayers);
 
         map.addControl(new maplibregl.NavigationControl({
@@ -4145,7 +4156,7 @@
                 layout: {
                     visibility: initVis,
                     'text-field': '{point_count_abbreviated}',
-                    'text-font': ['DIN Offc Pro Medium', 'Arial Unicode MS Bold'],
+                    'text-font': ['Noto Sans Bold'],
                     'text-size': 12
                 },
                 paint: { 'text-color': '#fff' }
