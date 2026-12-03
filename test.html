@@ -3131,7 +3131,7 @@
 
         const OILMAP_SOURCE_LAYERS = [
             { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35, colorByField: { fields: ['Type', 'TYPE', 'type'], colors: { 'EXPLORATION AREAS': '#F3E5AB', 'PRODUCTION FIELD': '#CD5C5C' }, outlineColors: { 'EXPLORATION AREAS': '#2D333F', 'PRODUCTION FIELD': '#FFFFFF' } } },
-            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3 },
+            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3, colorByField: { fields: ['Resource', 'RESOURCE', 'resource'], colors: { OIL: '#9A2A2A', 'OIL AND GAS': '#C8A2C8', GAS: '#E5B84B' } } },
             { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6, colorByField: { fields: ['COMMODITY', 'commodity', 'Commodity'], colors: { OIL: '#FF0000', GAS: '#00D66C' } } },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
             { id: 'REFINERIES', type: 'symbol', iconImage: 'refinery-icon', iconScale: [0.03, 0.07] },
