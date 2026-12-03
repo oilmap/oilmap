@@ -88,7 +88,6 @@
     <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js" defer></script>
-    <!-- data/geocoder.js is deferred to the end of the map lifecycle (map.once('idle')) to optimize initial load speed -->
     <style>
          :root {
             --accent: #f0b823;
@@ -466,6 +465,31 @@
         .layer-item.active .layer-dot {
             background: var(--accent);
             box-shadow: 0 0 8px var(--accent)
+        }
+
+        .layer-bulk-actions {
+            display: flex;
+            gap: 6px;
+            padding: 4px 6px 8px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 4px
+        }
+
+        .layer-bulk-btn {
+            flex: 1;
+            font-family: inherit;
+            font-size: .7rem;
+            padding: 6px 4px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer
+        }
+
+        .layer-bulk-btn:hover {
+            background: rgba(255, 255, 255, .08);
+            color: #fff
         }
         /* ---------- KML STYLING & FLOATING LEGEND WINDOW ---------- */
         
@@ -1886,18 +1910,6 @@
                 <div style="color:var(--text-secondary);font-size:.72rem;padding:6px 0">Pan or zoom map to analyze blocks…</div>
             </div>
         </div>
-        <!-- 2.5 Top 3 Refineries by Capacity -->
-        <div class="sv-card">
-            <h3>
-                <span>🏭 Top 3 Refineries by Capacity</span>
-                <small style="color:var(--accent);font-size:.68rem;font-weight:500">Descriptio</small>
-            </h3>
-            <p class="sv-card-sub">Leading refineries by storage &amp; processing capacity in current viewport (click bar to locate).</p>
-            <div id="svTopRefineriesChart" class="stat-bars">
-                <div style="color:var(--text-secondary);font-size:.72rem;padding:6px 0">Pan or zoom map to analyze refineries…</div>
-            </div>
-        </div>
-
         <!-- 3. Infrastructure Breakdown -->
         <div class="sv-card">
             <h3>
@@ -2279,11 +2291,11 @@
                 <!-- Cajas de Punto de Inicio (A) y Punto Final (B) -->
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0">
                     <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);border-radius:7px;padding:6px 8px;font-size:.68rem">
-                        <span style="color:var(--up);font-weight:700;display:block">🟢 A · START (INICIO)</span>
+                        <span style="color:var(--up);font-weight:700;display:block">🟢 A · START</span>
                         <span id="elevStartInfo" style="color:var(--text-secondary)">Elev: -- m (-- ft)</span>
                     </div>
                     <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:7px;padding:6px 8px;font-size:.68rem">
-                        <span style="color:var(--down);font-weight:700;display:block">🔴 B · END (FINAL)</span>
+                        <span style="color:var(--down);font-weight:700;display:block">🔴 B · END</span>
                         <span id="elevEndInfo" style="color:var(--text-secondary)">Elev: -- m (-- ft)</span>
                     </div>
                 </div>
@@ -2878,7 +2890,7 @@
         }, {
             label: 'GATHERING',
             targets: ['GATHERING'],
-            defaultActive: true
+            defaultActive: false
         }, {
             label: 'REFINERIES',
             targets: ['REFINERIES'],
@@ -2906,16 +2918,41 @@
         }, {
             label: '2027OILWELL',
             targets: ['2027OILWELL'],
-            defaultActive: false
+            defaultActive: true
         }, {
             label: 'OIL PRICES',
             targets: ['oil-prices-layer', 'clusters', 'cluster-count'],
             defaultActive: true
         }];
 
+        const layerDisplayNames = {
+            'PRODUCTION': 'Blocks',
+            'DEPOSITS': 'Oil & Gas Fields',
+            'OIL-PIPELINE': 'Pipelines',
+            'GATHERING': 'Gathering Lines',
+            'REFINERIES': 'Refineries',
+            'TERMINALS': 'Terminals',
+            'LNG': 'LNG Plants',
+            'COMPRESSORS': 'Compressors',
+            'FLARING': 'Gas Flaring',
+            'offshore-platforms': 'Offshore Rigs',
+            '2027OILWELL': 'Oil Wells',
+            'OIL PRICES': 'Crude Prices'
+        };
+
         function initLayerMenuDOM() {
             menuNav.innerHTML = '';
             const frag = document.createDocumentFragment();
+
+            const bulkActions = document.createElement('div');
+            bulkActions.className = 'layer-bulk-actions';
+            bulkActions.innerHTML = '<button type="button" class="layer-bulk-btn" data-bulk="on">Enable all</button><button type="button" class="layer-bulk-btn" data-bulk="off">Disable all</button>';
+            bulkActions.addEventListener('click', e => {
+                const btn = e.target.closest('[data-bulk]');
+                if (btn) setAllLayerGroups(btn.dataset.bulk === 'on');
+            });
+            frag.appendChild(bulkActions);
+
             layerMenuConfig.forEach(item => {
                 const b = document.createElement('button');
                 b.type = 'button';
@@ -2923,7 +2960,7 @@
                 b.className = 'layer-item' + (item.defaultActive ? ' active' : '');
                 b.setAttribute('role', 'menuitemcheckbox');
                 b.setAttribute('aria-checked', String(item.defaultActive));
-                b.innerHTML = `<span class="layer-dot"></span><span>${item.label}</span>`;
+                b.innerHTML = `<span class="layer-dot"></span><span>${layerDisplayNames[item.label] || item.label}</span>`;
 
                 b.onclick = function(e) {
                     e.preventDefault();
@@ -2951,6 +2988,21 @@
             menuNav.appendChild(frag);
         }
         initLayerMenuDOM();
+
+        function setAllLayerGroups(visible) {
+            if (!map) return;
+            const vis = visible ? 'visible' : 'none';
+            layerMenuConfig.forEach(item => {
+                item.targets.forEach(l => {
+                    if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vis);
+                });
+            });
+            menuNav.querySelectorAll('button.layer-item[data-layer-group]').forEach(b => {
+                b.classList.toggle('active', visible);
+                b.setAttribute('aria-checked', String(visible));
+            });
+            if (smartViewActive) setTimeout(refreshSmartViewData, 180);
+        }
 
         function syncLayerMenuWithMap() {
             layerMenuConfig.forEach(item => {
@@ -3061,32 +3113,95 @@
         });
 
         /* ---------- MAPLIBRE MAP + PMTILES ---------- */
+        const RAW_PMTILES_URL = 'https://pub-4b7e9b95b7d4440e957c6f0f1aca0cdf.r2.dev/oilmap_layers.pmtiles';
         const pmtilesProtocol = new pmtiles.Protocol();
         maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile);
+        window.addEventListener('unhandledrejection', event => {
+            if (event.reason && (event.reason.name === 'AbortError' || String(event.reason).includes('aborted'))) {
+                event.preventDefault();
+            }
+        });
+
+        const oilmapArchive = new pmtiles.PMTiles(RAW_PMTILES_URL);
+        pmtilesProtocol.add(oilmapArchive);
+
+        oilmapArchive.getHeader()
+            .then(h => console.log('✅ PMTiles conectado:', `z${h.minZoom}-z${h.maxZoom}`))
+            .catch(err => console.error('❌ Error leyendo PMTiles desde R2:', err));
 
         const OILMAP_SOURCE_LAYERS = [
-            { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35 },
-            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3 },
-            { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6 },
+            { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35, colorByField: { fields: ['Type', 'TYPE', 'type'], colors: { 'EXPLORATION AREAS': '#F3E5AB', 'PRODUCTION FIELD': '#CD5C5C' }, outlineColors: { 'EXPLORATION AREAS': '#2D333F', 'PRODUCTION FIELD': '#FFFFFF' } } },
+            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3, colorByField: { fields: ['RESOURCE', 'RESINFO', 'Resource', 'resource'], rules: [['AND', '#C8A2C8'], ['&', '#C8A2C8'], ['OIL', '#9A2A2A'], ['GAS', '#E5B84B']] } },
+            { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6, colorByField: { fields: ['COMMODITY', 'commodity', 'Commodity'], caseSensitive: true, colors: { OIL: '#FF0000', Oil: '#FF0000', 'CRUDE OIL': '#FF0000', GAS: '#00D66C', 'HYDROCARBON GAS LIQUID': '#00D66C', 'NATURAL GAS': '#00D66C' } } },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
-            { id: 'REFINERIES', type: 'circle', color: '#ef4444' },
-            { id: 'TERMINALS', type: 'circle', color: '#3b82f6' },
+            { id: 'REFINERIES', type: 'symbol', iconImage: 'refinery-icon', iconScale: [0.03, 0.07] },
+            { id: 'TERMINALS', type: 'symbol', iconImage: 'terminal-icon', iconScale: [0.2, 0.4] },
             { id: 'LNG', type: 'circle', color: '#22d3ee' },
             { id: 'COMPRESSORS', type: 'circle', color: '#a855f7' },
             { id: 'FLARING', type: 'circle', color: '#fb923c' },
             { id: 'offshore-platforms', type: 'circle', color: '#10b981' },
-            { id: '2027OILWELL', type: 'circle', color: '#94a3b8', minzoom: 7 }
+            { id: '2027OILWELL', type: 'circle', color: '#000000', minzoom: 7 }
         ];
 
+        function oilMapLayerValueExpression(cfg) {
+            const raw = ['to-string', ['coalesce', ...cfg.colorByField.fields.map(f => ['get', f])]];
+            return cfg.colorByField.caseSensitive ? raw : ['upcase', raw];
+        }
+
+        function matchOilMapLayerColor(cfg, colorMap) {
+            return ['match', oilMapLayerValueExpression(cfg), ...Object.entries(colorMap).flat(), cfg.color];
+        }
+
+        function containsOilMapLayerColor(cfg, rules) {
+            const value = ['upcase', ['concat', ...cfg.colorByField.fields.flatMap(f => [['to-string', ['coalesce', ['get', f], '']], ' | '])]];
+            return ['case', ...rules.flatMap(([text, color]) => [['>=', ['index-of', text, value], 0], color]), cfg.color];
+        }
+
+        function colorForOilMapLayer(cfg) {
+            if (!cfg.colorByField) return cfg.color;
+            if (cfg.colorByField.rules) return containsOilMapLayerColor(cfg, cfg.colorByField.rules);
+            return matchOilMapLayerColor(cfg, cfg.colorByField.colors);
+        }
+
+        function outlineColorForOilMapLayer(cfg) {
+            return cfg.colorByField?.outlineColors ? matchOilMapLayerColor(cfg, cfg.colorByField.outlineColors) : cfg.color;
+        }
+
         function paintForOilMapLayer(cfg) {
+            if (cfg.type === 'symbol') return {};
             if (cfg.type === 'fill') {
-                return { 'fill-color': cfg.color, 'fill-opacity': cfg.fillOpacity, 'fill-outline-color': cfg.color };
+                return { 'fill-color': colorForOilMapLayer(cfg), 'fill-opacity': cfg.fillOpacity, 'fill-outline-color': outlineColorForOilMapLayer(cfg) };
             }
             if (cfg.type === 'line') {
+                if (cfg.id === 'OIL-PIPELINE' || cfg.id === 'GATHERING') {
+                    const commodityExpr = ['upcase', ['to-string', ['coalesce', ['get', 'COMMODITY'], ['get', 'commodity'], '']]];
+                    return {
+                        'line-color': [
+                            'case',
+                            ['any',
+                                ['in', 'OIL', commodityExpr],
+                                ['in', 'CRUDE', commodityExpr],
+                                ['in', 'REFINED', commodityExpr],
+                                ['in', 'DIESEL', commodityExpr],
+                                ['in', 'GASOLINE', commodityExpr]
+                            ], '#FF0000',
+                            ['any',
+                                ['in', 'GAS', commodityExpr],
+                                ['in', 'LNG', commodityExpr],
+                                ['in', 'NGL', commodityExpr],
+                                ['in', 'LPG', commodityExpr],
+                                ['in', 'METHANE', commodityExpr]
+                            ], '#00D66C',
+                            '#FF0000'
+                        ],
+                        'line-width': cfg.width,
+                        'line-opacity': 0.4
+                    };
+                }
                 return { 'line-color': cfg.color, 'line-width': cfg.width, 'line-opacity': 0.85 };
             }
             return {
-                'circle-color': cfg.color,
+                'circle-color': colorForOilMapLayer(cfg),
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 10, 5],
                 'circle-stroke-color': '#ffffff',
                 'circle-stroke-width': 0.6,
@@ -3094,35 +3209,133 @@
             };
         }
 
+        function layoutForOilMapLayer(cfg) {
+            if (cfg.type === 'line') return { 'line-cap': 'round', 'line-join': 'round' };
+            if (cfg.type === 'symbol') {
+                return {
+                    'icon-image': cfg.iconImage,
+                    'icon-size': ['interpolate', ['linear'], ['zoom'], 4, cfg.iconScale[0], 10, cfg.iconScale[1]],
+                    'icon-allow-overlap': true
+                };
+            }
+            return {};
+        }
+
+        const SVG_ICONS = [
+            { id: 'terminal-icon', url: 'img/terminal.svg' },
+            { id: 'refinery-icon', url: 'img/refinery.svg' }
+        ];
+
+        function loadSvgIcon({ id, url }) {
+            if (map.hasImage(id)) return Promise.resolve();
+            return new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                    if (!map.hasImage(id)) map.addImage(id, img);
+                    resolve();
+                };
+                img.onerror = () => resolve();
+                img.src = url;
+            });
+        }
+
+        function registerSvgIconsOnMap() {
+            return Promise.all(SVG_ICONS.map(loadSvgIcon));
+        }
+
         function addOilMapSourceLayers() {
+            if (map.getSource('oilmap_tiles')) return;
             map.addSource('oilmap_tiles', {
                 type: 'vector',
-                url: 'pmtiles://https://tiles.oilmap.xyz/oilmap_layers.pmtiles'
+                url: `pmtiles://${RAW_PMTILES_URL}`
             });
-            const beforeId = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
             OILMAP_SOURCE_LAYERS.forEach(cfg => {
+                if (map.getLayer(cfg.id)) return;
                 map.addLayer({
                     id: cfg.id,
                     type: cfg.type,
                     source: 'oilmap_tiles',
                     'source-layer': cfg.id,
                     minzoom: cfg.minzoom || 0,
-                    layout: cfg.type === 'line' ? { 'line-cap': 'round', 'line-join': 'round' } : {},
+                    layout: layoutForOilMapLayer(cfg),
                     paint: paintForOilMapLayer(cfg)
-                }, beforeId);
+                });
             });
+            syncLayerMenuWithMap();
         }
+
+        const PRIMARY_STYLE = 'https://styles.maptoolkit.org/street.json';
+        const FALLBACK_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+        let fallbackApplied = false;
 
         const map = new maplibregl.Map({
             container: 'map',
-            style: 'https://tiles.openfreemap.org/styles/dark',
+            style: PRIMARY_STYLE,
             center: [-65.23113417230971, 9.452890894236447],
             zoom: 5,
             bearing: 0,
             pitch: 0,
-            antialias: true
+            antialias: true,
+            attributionControl: { compact: false }
         });
-        map.on('style.load', addOilMapSourceLayers);
+
+        map.on('error', e => {
+            const err = e && (e.error || e);
+            if (!err || err.name === 'AbortError' || String(err.message || err).includes('aborted')) return;
+
+            const failedUrl = String(err.url || e.sourceId || '');
+            if (!fallbackApplied && (failedUrl.includes('maptoolkit.org') || !map.isStyleLoaded())) {
+                fallbackApplied = true;
+                console.warn('⚠️ Maptoolkit no disponible, activando respaldo OpenFreeMap Liberty...');
+                map.setStyle(FALLBACK_STYLE);
+                return;
+            }
+            console.error('MapLibre error:', err);
+        });
+
+        function addAutoSatelliteLayer() {
+            if (map.getSource('esri-satellite')) return;
+
+            map.addSource('esri-satellite', {
+                type: 'raster',
+                tiles: [
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                ],
+                tileSize: 256,
+                maxzoom: 18,
+                attribution: '© Esri, Maxar, Earthstar Geographics'
+            });
+
+            const firstSymbolLayer = (map.getStyle().layers || []).find(l => l.type === 'symbol');
+
+            map.addLayer({
+                id: 'auto-satellite-layer',
+                type: 'raster',
+                source: 'esri-satellite',
+                minzoom: 12,
+                paint: {
+                    'raster-opacity': [
+                        'interpolate',
+                        ['linear'],
+                        ['zoom'],
+                        12.5, 0,
+                        14.0, 0.92
+                    ],
+                    'raster-fade-duration': 300
+                }
+            }, firstSymbolLayer ? firstSymbolLayer.id : undefined);
+        }
+
+        map.on('style.load', () => {
+            addAutoSatelliteLayer();
+            registerOilGasIconsOnMap();
+            registerSvgIconsOnMap().then(() => {
+                addOilMapSourceLayers();
+                if (globalGeojsonFeatures.length) {
+                    updateMapSourceAndLayers();
+                }
+            });
+        });
 
         map.addControl(new maplibregl.NavigationControl({
             showCompass: true
@@ -3135,25 +3348,24 @@
             trackUserLocation: true
         }), 'bottom-right');
 
-        /* ---------- DEFERRED LOADING OF GEOCODER.JS ---------- */
-        let geocoderScriptLoaded = false;
+        /* ---------- LAZY GEOCODER DATA (data/geocoder.js) ---------- */
+        let geocoderLoadPromise = null;
 
-        function loadGeocoderScriptLast() {
-            if (geocoderScriptLoaded) return;
-            geocoderScriptLoaded = true;
-            const loadRunner = () => {
-                const s = document.createElement('script');
-                s.src = 'data/geocoder.js';
-                s.async = true;
-                document.body.appendChild(s);
-            };
-            if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(loadRunner, {
-                    timeout: 2000
+        function ensureGeocoderLoaded() {
+            if (window.customData) return Promise.resolve(window.customData);
+            if (!geocoderLoadPromise) {
+                geocoderLoadPromise = new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = 'data/geocoder.js';
+                    s.onload = () => resolve(window.customData);
+                    s.onerror = () => {
+                        geocoderLoadPromise = null;
+                        reject(new Error('No se pudo cargar data/geocoder.js'));
+                    };
+                    document.body.appendChild(s);
                 });
-            } else {
-                setTimeout(loadRunner, 600);
             }
+            return geocoderLoadPromise;
         }
 
         /* ---------- SMARTVIEW LIVE DASHBOARD ---------- */
@@ -3330,23 +3542,68 @@
             'kml-custom-point'
         ];
 
-        $('btn-smartview').addEventListener('click', () => {
-            smartViewActive = !smartViewActive;
-            if (smartViewActive && $('intelToolsSidebar').classList.contains('open')) {
-                closeIntelToolsPanel();
-            }
-            $('btn-smartview').classList.toggle('active-tool', smartViewActive);
-            $('smartViewSidebar').classList.toggle('open', smartViewActive);
-            if (smartViewActive) {
-                refreshSmartViewData();
-            }
-        });
+        const smartViewKeyLayerGroups = [
+            'PRODUCTION',
+            'DEPOSITS',
+            'OIL-PIPELINE',
+            'REFINERIES',
+            'TERMINALS',
+            'LNG',
+            'COMPRESSORS',
+            'FLARING',
+            'offshore-platforms',
+            '2027OILWELL'
+        ];
+        let smartViewEnabledGroups = [];
 
-        $('closeSmartView').addEventListener('click', () => {
+        function setLayerGroupVisibility(label, visible) {
+            const item = layerMenuConfig.find(i => i.label === label);
+            const btn = menuNav.querySelector(`button.layer-item[data-layer-group="${label}"]`);
+            if (!item || !btn || !map) return;
+            item.targets.forEach(l => {
+                if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', visible ? 'visible' : 'none');
+            });
+            btn.classList.toggle('active', visible);
+            btn.setAttribute('aria-checked', String(visible));
+        }
+
+        function enableSmartViewKeyLayers() {
+            smartViewEnabledGroups = smartViewKeyLayerGroups.filter(label => {
+                const btn = menuNav.querySelector(`button.layer-item[data-layer-group="${label}"]`);
+                if (!btn || btn.classList.contains('active')) return false;
+                setLayerGroupVisibility(label, true);
+                return true;
+            });
+        }
+
+        function restoreSmartViewKeyLayers() {
+            smartViewEnabledGroups.forEach(label => setLayerGroupVisibility(label, false));
+            smartViewEnabledGroups = [];
+        }
+
+        function closeSmartViewPanel() {
             smartViewActive = false;
+            restoreSmartViewKeyLayers();
             $('btn-smartview').classList.remove('active-tool');
             $('smartViewSidebar').classList.remove('open');
+        }
+
+        $('btn-smartview').addEventListener('click', () => {
+            if (smartViewActive) {
+                closeSmartViewPanel();
+                return;
+            }
+            smartViewActive = true;
+            if ($('intelToolsSidebar').classList.contains('open')) {
+                closeIntelToolsPanel();
+            }
+            $('btn-smartview').classList.add('active-tool');
+            $('smartViewSidebar').classList.add('open');
+            enableSmartViewKeyLayers();
+            setTimeout(refreshSmartViewData, 180);
         });
+
+        $('closeSmartView').addEventListener('click', closeSmartViewPanel);
 
         $('btnSvRescan').addEventListener('click', refreshSmartViewData);
 
@@ -3478,16 +3735,36 @@
             }, 80);
         }
 
+        function querySmartFeatures() {
+            const bounds = map.getBounds();
+            const features = [];
+            const styleSpecs = new Map(map.getStyle().layers.map(l => [l.id, l]));
+            fastSmartLayers.forEach(id => {
+                const spec = styleSpecs.get(id);
+                if (!spec) return;
+                if (map.getLayoutProperty(id, 'visibility') !== 'none') {
+                    map.queryRenderedFeatures({ layers: [id] }).forEach(f => features.push(f));
+                    return;
+                }
+                try {
+                    map.querySourceFeatures(spec.source, { sourceLayer: spec['source-layer'] }).forEach(f => {
+                        const c = extractRepresentativeCoords(f.geometry);
+                        if (c && bounds.contains(c)) features.push({ ...f, layer: { id } });
+                    });
+                } catch (err) {
+                    console.warn('SmartView hidden layer read failed:', id, err);
+                }
+            });
+            return features;
+        }
+
         function refreshSmartViewData() {
             if (!smartViewActive || !map) return;
             $('svStatusDot').classList.add('busy');
-            $('smartStatus').textContent = 'Querying active vector layers…';
+            $('smartStatus').textContent = 'Querying vector layers…';
 
             try {
-                const activeLayers = fastSmartLayers.filter(l => map.getLayer(l));
-                const rendered = map.queryRenderedFeatures({
-                    layers: activeLayers
-                });
+                const rendered = querySmartFeatures();
                 const unique = new Map();
 
                 rendered.forEach((f, idx) => {
@@ -3593,7 +3870,6 @@
 
                 updateSvKpiMetrics();
                 renderSvTopBlocksChart();
-                renderSvTopRefineriesChart();
                 renderSvInfraSvgChart();
                 renderSvOperatorsChart();
                 scheduleFastWellCount(platformsCount);
@@ -3703,39 +3979,6 @@
                         <span style="color:var(--accent);font-weight:600;flex-shrink:0">${Math.round(b.area).toLocaleString()} km²</span>
                     </div>
                     <div class="stat-track"><div class="stat-fill" style="width:${pct.toFixed(1)}%;background:${activeColor}"></div></div>
-                </div>`;
-            }).join('');
-        }
-
-        function renderSvTopRefineriesChart() {
-            const box = $('svTopRefineriesChart');
-            if (!box) return;
-
-            const topRefs = smartExtractedAssets
-                .filter(a => a.category === 'Refinery' && a.hasValidName && a.refCap > 0)
-                .sort((a, b) => b.refCap - a.refCap)
-                .slice(0, 3);
-
-            if (!topRefs.length) {
-                box.innerHTML = `<div style="color:var(--text-secondary);font-size:.72rem;padding:6px 0">No verified refineries with capacity data in this viewport.</div>`;
-                return;
-            }
-
-            const maxCap = topRefs[0].refCap || 1;
-            box.innerHTML = topRefs.map((r, i) => {
-                const pct = Math.max(6, (r.refCap / maxCap) * 100);
-                const unit = r.refUnit || 'bbl/d';
-                const subTag = isValidValue(r.company) ? r.company : getProp(r.rawProps, ['country', 'region', 'state_prov']);
-                return `<div class="stat-row" data-sv-key="${esc(r.key)}">
-                    <div class="stat-row-top">
-                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                            <span class="type-swatch" style="display:inline-block;margin-right:5px;background:#ef4444"></span>
-                            <strong>#${i + 1} ${esc(r.name)}</strong>
-                            ${isValidValue(subTag) ? `<small style="color:var(--text-secondary)"> · ${esc(subTag)}</small>` : ''}
-                        </span>
-                        <span style="color:var(--accent);font-weight:600;flex-shrink:0">${Math.round(r.refCap).toLocaleString()} ${esc(unit)}</span>
-                    </div>
-                    <div class="stat-track"><div class="stat-fill" style="width:${pct.toFixed(1)}%;background:#ef4444"></div></div>
                 </div>`;
             }).join('');
         }
@@ -3871,11 +4114,6 @@
             if (row) focusOnSmartAsset(row.dataset.svKey);
         });
 
-        $('svTopRefineriesChart').addEventListener('click', e => {
-            const row = e.target.closest('.stat-row[data-sv-key]');
-            if (row) focusOnSmartAsset(row.dataset.svKey);
-        });
-
         $('svOperatorsChart').addEventListener('click', e => {
             const row = e.target.closest('.stat-row[data-sv-op]');
             if (!row) return;
@@ -4003,8 +4241,6 @@
             syncLayerMenuWithMap();
             registerOilGasIconsOnMap();
             initIntelligenceMapSources();
-
-            map.once('idle', loadGeocoderScriptLast);
 
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 508 508" width="60" height="60"><circle cx="254" cy="254" r="254" fill="#FFD05B"/><rect x="154" y="100.5" width="200" height="306.9" rx="16" fill="#2B3B4E"/><g><path fill="#324A5E" d="M364,110.7H144c-5.6,0-10.2-4.5-10.2-10.2l0,0c0-5.6,4.5-10.2,10.2-10.2h220c5.6,0,10.2,4.5,10.2,10.2l0,0C374.2,106.1,369.6,110.7,364,110.7z"/><path fill="#324A5E" d="M372,213H136c-1.4,0-2.6-1.1-2.6-2.6v-15.2c0-1.4,1.1-2.6,2.6-2.6h236c1.4,0,2.6,1.1,2.6,2.6v15.2C374.6,211.9,373.4,213,372,213z"/><path fill="#324A5E" d="M372,315.3H136c-1.4,0-2.6-1.1-2.6-2.6v-15.2c0-1.4,1.1-2.6,2.6-2.6h236c1.4,0,2.6,1.1,2.6,2.6v15.2C374.6,314.2,373.4,315.3,372,315.3z"/><path fill="#324A5E" d="M372,417.6H136c-1.4,0-2.6-1.1-2.6-2.6v-15.2c0-1.4,1.1-2.6,2.6-2.6h236c1.4,0,2.6,1.1,2.6,2.6V415C374.6,416.5,373.4,417.6,372,417.6z"/></g><path fill="#131b2a" d="M254,145c-35,0-63.5,49.2-63.5,109s28.5,109,63.5,109s63.5-49.2,63.5-109S289,145,254,145z"/><text x="254" y="292" fill="#FFFFFF" font-size="140" font-family="Inter, Arial, sans-serif" font-weight="bold" text-anchor="middle">$</text></svg>`;
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })),
@@ -4137,6 +4373,10 @@
                     'circle-opacity': .88
                 }
             });
+            const styleLayers = map.getStyle().layers || [];
+            const symbolLayer = styleLayers.find(l => l.layout && Array.isArray(l.layout['text-font']));
+            const safeFontStack = symbolLayer ? symbolLayer.layout['text-font'] : ['Noto Sans Bold'];
+
             map.addLayer({
                 id: 'cluster-count',
                 type: 'symbol',
@@ -4145,7 +4385,7 @@
                 layout: {
                     visibility: initVis,
                     'text-field': '{point_count_abbreviated}',
-                    'text-font': ['DIN Offc Pro Medium', 'Arial Unicode MS Bold'],
+                    'text-font': safeFontStack,
                     'text-size': 12
                 },
                 paint: { 'text-color': '#fff' }
@@ -4165,15 +4405,17 @@
                     'icon-opacity': ['interpolate', ['linear'], ['zoom'], 3.5, 0, 5.5, .45, 7, 1]
                 }
             });
-            map.on('click', 'clusters', e => {
+            map.on('click', 'clusters', async e => {
                 if (isMapInteractiveToolBusy()) return;
-                const f = map.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0];
-                map.getSource('oil-prices-source').getClusterLeaves(f.properties.cluster_id, 50, 0, (err, leaves) => {
-                    if (err) return;
+                const f = e.features[0];
+                try {
+                    const leaves = await map.getSource('oil-prices-source').getClusterLeaves(f.properties.cluster_id, f.properties.point_count, 0);
                     let h = `<div style="font-weight:700;color:var(--accent);margin-bottom:6px;border-bottom:1px solid var(--border);padding-bottom:4px">🛢️ Multiple Benchmarks (${leaves.length})</div>`;
                     leaves.forEach(l => h += `<div class="cluster-popup-item">${l.properties.popupContent}</div>`);
                     showPopup(f.geometry.coordinates, h);
-                });
+                } catch (err) {
+                    console.error('No se pudieron cargar los precios del cluster:', err);
+                }
             });
             map.on('click', 'oil-prices-layer', e => {
                 if (isMapInteractiveToolBusy()) return;
@@ -4381,6 +4623,51 @@
                         </table>
                     `;
                     showPopup(e.lngLat, pipeHtml);
+                    return;
+                }
+
+                if (layerId === 'TERMINALS') {
+                    const commodity = getProp(props, ['commodity']) || 'N/A';
+                    showPopup(e.lngLat, `
+                        <div class="popup-blend">Terminal</div>
+                        <table class="popup-modern-table">
+                            <tbody>
+                                <tr><td class="prop-key">Commodity</td><td class="prop-val">${esc(commodity)}</td></tr>
+                            </tbody>
+                        </table>
+                    `);
+                    return;
+                }
+
+                if (layerId === 'REFINERIES') {
+                    const category = getProp(props, ['category']) || 'Refinery';
+                    const commodity = getProp(props, ['commodity']) || 'N/A';
+                    showPopup(e.lngLat, `
+                        <div class="popup-blend">🏭 Refinery</div>
+                        <table class="popup-modern-table">
+                            <tbody>
+                                <tr><td class="prop-key">Category</td><td class="prop-val">${esc(category)}</td></tr>
+                                <tr><td class="prop-key">Commodity</td><td class="prop-val">${esc(commodity)}</td></tr>
+                            </tbody>
+                        </table>
+                    `);
+                    return;
+                }
+
+                if (layerId === '2027OILWELL') {
+                    const wellRows = [
+                        ['FAC_NAME', 'FAC_NAME'],
+                        ['OPERATOR', 'Operator'],
+                        ['FAC_TYPE', 'Facility Type'],
+                        ['DRILL_TYPE', 'Drill Type'],
+                        ['FAC_STATUS', 'Status']
+                    ].map(([key, label]) => `<tr><td class="prop-key">${esc(label)}</td><td class="prop-val">${esc(isValidValue(props[key]) ? props[key] : 'N/A')}</td></tr>`).join('');
+                    showPopup(e.lngLat, `
+                        <div class="popup-blend">🛢️ Oil Well</div>
+                        <table class="popup-modern-table">
+                            <tbody>${wellRows}</tbody>
+                        </table>
+                    `);
                     return;
                 }
 
@@ -5361,11 +5648,7 @@ map.addLayer({
 
         function openIntelToolsTab(tabKey) {
             closeAllDropdowns();
-            if (smartViewActive) {
-                smartViewActive = false;
-                $('btn-smartview').classList.remove('active-tool');
-                $('smartViewSidebar').classList.remove('open');
-            }
+            if (smartViewActive) closeSmartViewPanel();
             $('intelToolsSidebar').classList.add('open');
             $('btn-tools').classList.add('active-tool');
 
@@ -6390,6 +6673,22 @@ map.addLayer({
                                     popupContent: buildUnifiedPopupHtml(label, p)
                                 });
                             }
+                        });
+                    }
+                } catch (e) {}
+                try {
+                    const geo = await ensureGeocoderLoaded();
+                    let added = 0;
+                    for (const f of geo.features) {
+                        if (added >= 8) break;
+                        const title = f.properties && f.properties.title;
+                        if (!title || !title.toLowerCase().includes(q) || seen.has(title.toLowerCase())) continue;
+                        seen.add(title.toLowerCase());
+                        added++;
+                        results.push({
+                            name: '🗺️ ' + title,
+                            coordinates: f.geometry.coordinates,
+                            popupContent: `<div class="popup-blend">🗺️ ${esc(title)}</div>`
                         });
                     }
                 } catch (e) {}
