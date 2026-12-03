@@ -3135,7 +3135,7 @@
             { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6 },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
             { id: 'REFINERIES', type: 'circle', color: '#ef4444' },
-            { id: 'TERMINALS', type: 'circle', color: '#3b82f6' },
+            { id: 'TERMINALS', type: 'symbol', iconImage: 'terminal-icon' },
             { id: 'LNG', type: 'circle', color: '#22d3ee' },
             { id: 'COMPRESSORS', type: 'circle', color: '#a855f7' },
             { id: 'FLARING', type: 'circle', color: '#fb923c' },
@@ -3144,6 +3144,7 @@
         ];
 
         function paintForOilMapLayer(cfg) {
+            if (cfg.type === 'symbol') return {};
             if (cfg.type === 'fill') {
                 return { 'fill-color': cfg.color, 'fill-opacity': cfg.fillOpacity, 'fill-outline-color': cfg.color };
             }
@@ -3157,6 +3158,27 @@
                 'circle-stroke-width': 0.6,
                 'circle-opacity': 0.9
             };
+        }
+
+        function layoutForOilMapLayer(cfg) {
+            if (cfg.type === 'line') return { 'line-cap': 'round', 'line-join': 'round' };
+            if (cfg.type === 'symbol') {
+                return {
+                    'icon-image': cfg.iconImage,
+                    'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.2, 10, 0.4],
+                    'icon-allow-overlap': true
+                };
+            }
+            return {};
+        }
+
+        function registerTerminalIconOnMap() {
+            if (map.hasImage('terminal-icon')) return;
+            const img = new Image();
+            img.onload = () => {
+                if (!map.hasImage('terminal-icon')) map.addImage('terminal-icon', img);
+            };
+            img.src = 'img/terminal.svg';
         }
 
         function addOilMapSourceLayers() {
@@ -3173,7 +3195,7 @@
                     source: 'oilmap_tiles',
                     'source-layer': cfg.id,
                     minzoom: cfg.minzoom || 0,
-                    layout: cfg.type === 'line' ? { 'line-cap': 'round', 'line-join': 'round' } : {},
+                    layout: layoutForOilMapLayer(cfg),
                     paint: paintForOilMapLayer(cfg)
                 });
             });
@@ -3246,6 +3268,7 @@
             addAutoSatelliteLayer();
             addOilMapSourceLayers();
             registerOilGasIconsOnMap();
+            registerTerminalIconOnMap();
             if (globalGeojsonFeatures.length) {
                 updateMapSourceAndLayers();
             }
