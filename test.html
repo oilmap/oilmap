@@ -1910,18 +1910,6 @@
                 <div style="color:var(--text-secondary);font-size:.72rem;padding:6px 0">Pan or zoom map to analyze blocks…</div>
             </div>
         </div>
-        <!-- 2.5 Top 3 Refineries by Capacity -->
-        <div class="sv-card">
-            <h3>
-                <span>🏭 Top 3 Refineries by Capacity</span>
-                <small style="color:var(--accent);font-size:.68rem;font-weight:500">Description</small>
-            </h3>
-            <p class="sv-card-sub">Leading refineries by storage &amp; processing capacity in current viewport (click bar to locate).</p>
-            <div id="svTopRefineriesChart" class="stat-bars">
-                <div style="color:var(--text-secondary);font-size:.72rem;padding:6px 0">Pan or zoom map to analyze refineries…</div>
-            </div>
-        </div>
-
         <!-- 3. Infrastructure Breakdown -->
         <div class="sv-card">
             <h3>
@@ -3762,7 +3750,6 @@
 
                 updateSvKpiMetrics();
                 renderSvTopBlocksChart();
-                renderSvTopRefineriesChart();
                 renderSvInfraSvgChart();
                 renderSvOperatorsChart();
                 scheduleFastWellCount(platformsCount);
@@ -3872,39 +3859,6 @@
                         <span style="color:var(--accent);font-weight:600;flex-shrink:0">${Math.round(b.area).toLocaleString()} km²</span>
                     </div>
                     <div class="stat-track"><div class="stat-fill" style="width:${pct.toFixed(1)}%;background:${activeColor}"></div></div>
-                </div>`;
-            }).join('');
-        }
-
-        function renderSvTopRefineriesChart() {
-            const box = $('svTopRefineriesChart');
-            if (!box) return;
-
-            const topRefs = smartExtractedAssets
-                .filter(a => a.category === 'Refinery' && a.hasValidName && a.refCap > 0)
-                .sort((a, b) => b.refCap - a.refCap)
-                .slice(0, 3);
-
-            if (!topRefs.length) {
-                box.innerHTML = `<div style="color:var(--text-secondary);font-size:.72rem;padding:6px 0">No verified refineries with capacity data in this viewport.</div>`;
-                return;
-            }
-
-            const maxCap = topRefs[0].refCap || 1;
-            box.innerHTML = topRefs.map((r, i) => {
-                const pct = Math.max(6, (r.refCap / maxCap) * 100);
-                const unit = r.refUnit || 'bbl/d';
-                const subTag = isValidValue(r.company) ? r.company : getProp(r.rawProps, ['country', 'region', 'state_prov']);
-                return `<div class="stat-row" data-sv-key="${esc(r.key)}">
-                    <div class="stat-row-top">
-                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                            <span class="type-swatch" style="display:inline-block;margin-right:5px;background:#ef4444"></span>
-                            <strong>#${i + 1} ${esc(r.name)}</strong>
-                            ${isValidValue(subTag) ? `<small style="color:var(--text-secondary)"> · ${esc(subTag)}</small>` : ''}
-                        </span>
-                        <span style="color:var(--accent);font-weight:600;flex-shrink:0">${Math.round(r.refCap).toLocaleString()} ${esc(unit)}</span>
-                    </div>
-                    <div class="stat-track"><div class="stat-fill" style="width:${pct.toFixed(1)}%;background:#ef4444"></div></div>
                 </div>`;
             }).join('');
         }
@@ -4036,11 +3990,6 @@
         });
 
         $('svTopBlocksChart').addEventListener('click', e => {
-            const row = e.target.closest('.stat-row[data-sv-key]');
-            if (row) focusOnSmartAsset(row.dataset.svKey);
-        });
-
-        $('svTopRefineriesChart').addEventListener('click', e => {
             const row = e.target.closest('.stat-row[data-sv-key]');
             if (row) focusOnSmartAsset(row.dataset.svKey);
         });
@@ -4554,6 +4503,21 @@
                         </table>
                     `;
                     showPopup(e.lngLat, pipeHtml);
+                    return;
+                }
+
+                if (layerId === 'REFINERIES') {
+                    const category = getProp(props, ['category']) || 'Refinery';
+                    const commodity = getProp(props, ['commodity']) || 'N/A';
+                    showPopup(e.lngLat, `
+                        <div class="popup-blend">🏭 Refinery</div>
+                        <table class="popup-modern-table">
+                            <tbody>
+                                <tr><td class="prop-key">Category</td><td class="prop-val">${esc(category)}</td></tr>
+                                <tr><td class="prop-key">Commodity</td><td class="prop-val">${esc(commodity)}</td></tr>
+                            </tbody>
+                        </table>
+                    `);
                     return;
                 }
 
