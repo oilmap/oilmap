@@ -3131,7 +3131,7 @@
 
         const OILMAP_SOURCE_LAYERS = [
             { id: 'PRODUCTION', type: 'fill', color: '#f0b823', fillOpacity: 0.35, colorByField: { fields: ['Type', 'TYPE', 'type'], colors: { 'EXPLORATION AREAS': '#F3E5AB', 'PRODUCTION FIELD': '#CD5C5C' }, outlineColors: { 'EXPLORATION AREAS': '#2D333F', 'PRODUCTION FIELD': '#FFFFFF' } } },
-            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3, colorByField: { fields: ['Resource', 'RESOURCE', 'resource'], colors: { OIL: '#9A2A2A', 'OIL AND GAS': '#C8A2C8', GAS: '#E5B84B' } } },
+            { id: 'DEPOSITS', type: 'fill', color: '#8b5cf6', fillOpacity: 0.3, colorByField: { fields: ['RESOURCE', 'Resource', 'resource'], rules: [['AND', '#C8A2C8'], ['&', '#C8A2C8'], ['OIL', '#9A2A2A'], ['GAS', '#E5B84B']] } },
             { id: 'OIL-PIPELINE', type: 'line', color: '#f97316', width: 1.6, colorByField: { fields: ['COMMODITY', 'commodity', 'Commodity'], colors: { OIL: '#FF0000', GAS: '#00D66C' } } },
             { id: 'GATHERING', type: 'line', color: '#06b6d4', width: 1.2 },
             { id: 'REFINERIES', type: 'symbol', iconImage: 'refinery-icon', iconScale: [0.03, 0.07] },
@@ -3143,13 +3143,23 @@
             { id: '2027OILWELL', type: 'circle', color: '#94a3b8', minzoom: 7 }
         ];
 
+        function oilMapLayerValueExpression(cfg) {
+            return ['upcase', ['to-string', ['coalesce', ...cfg.colorByField.fields.map(f => ['get', f])]]];
+        }
+
         function matchOilMapLayerColor(cfg, colorMap) {
-            const value = ['upcase', ['to-string', ['coalesce', ...cfg.colorByField.fields.map(f => ['get', f])]]];
-            return ['match', value, ...Object.entries(colorMap).flat(), cfg.color];
+            return ['match', oilMapLayerValueExpression(cfg), ...Object.entries(colorMap).flat(), cfg.color];
+        }
+
+        function containsOilMapLayerColor(cfg, rules) {
+            const value = oilMapLayerValueExpression(cfg);
+            return ['case', ...rules.flatMap(([text, color]) => [['>=', ['index-of', text, value], 0], color]), cfg.color];
         }
 
         function colorForOilMapLayer(cfg) {
-            return cfg.colorByField ? matchOilMapLayerColor(cfg, cfg.colorByField.colors) : cfg.color;
+            if (!cfg.colorByField) return cfg.color;
+            if (cfg.colorByField.rules) return containsOilMapLayerColor(cfg, cfg.colorByField.rules);
+            return matchOilMapLayerColor(cfg, cfg.colorByField.colors);
         }
 
         function outlineColorForOilMapLayer(cfg) {
