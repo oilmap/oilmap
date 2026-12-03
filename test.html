@@ -3143,21 +3143,42 @@
             syncLayerMenuWithMap();
         }
 
+        const PRIMARY_STYLE = 'https://styles.maptoolkit.org/street.json';
+        const FALLBACK_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+        let fallbackApplied = false;
+
         const map = new maplibregl.Map({
             container: 'map',
-            style: 'https://tiles.openfreemap.org/styles/dark',
+            style: PRIMARY_STYLE,
             center: [-65.23113417230971, 9.452890894236447],
             zoom: 5,
             bearing: 0,
             pitch: 0,
-            antialias: true
+            antialias: true,
+            attributionControl: { compact: false }
         });
+
         map.on('error', e => {
             const err = e && (e.error || e);
             if (!err || err.name === 'AbortError' || String(err.message || err).includes('aborted')) return;
+
+            const failedUrl = String(err.url || e.sourceId || '');
+            if (!fallbackApplied && (failedUrl.includes('maptoolkit.org') || !map.isStyleLoaded())) {
+                fallbackApplied = true;
+                console.warn('⚠️ Maptoolkit no disponible, activando respaldo OpenFreeMap Liberty...');
+                map.setStyle(FALLBACK_STYLE);
+                return;
+            }
             console.error('MapLibre error:', err);
         });
-        map.on('style.load', addOilMapSourceLayers);
+
+        map.on('style.load', () => {
+            addOilMapSourceLayers();
+            registerOilGasIconsOnMap();
+            if (globalGeojsonFeatures.length) {
+                updateMapSourceAndLayers();
+            }
+        });
 
         map.addControl(new maplibregl.NavigationControl({
             showCompass: true
